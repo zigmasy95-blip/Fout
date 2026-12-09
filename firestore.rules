@@ -1,0 +1,276 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 50 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.registered is bool &&
+             data.gamesPlayed is int && data.gamesPlayed >= 0 &&
+             data.gamesWon is int && data.gamesWon >= 0 &&
+             data.mafiaWins is int && data.mafiaWins >= 0 &&
+             data.villagerWins is int && data.villagerWins >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPrivateContact(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.appEmail is string && data.appEmail.size() >= 5 && data.appEmail.size() <= 120 &&
+             data.appEmail.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRoom(data) {
+      return data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 12 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 40 &&
+             data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+             data.coHostIds is list && data.coHostIds.size() <= 5 &&
+             (data.coHostIds.size() == 0 || data.coHostIds[0] is string) &&
+             data.memberUids is list && data.memberUids.size() <= 16 &&
+             (data.memberUids.size() == 0 || data.memberUids[0] is string) &&
+             data.bannedUids is list && data.bannedUids.size() <= 50 &&
+             (data.bannedUids.size() == 0 || data.bannedUids[0] is string) &&
+             data.privateRoom is bool &&
+             data.locked is bool &&
+             data.status in ['LOBBY', 'ROLE_REVEAL', 'NIGHT', 'DAY_DISCUSSION', 'DAY_VOTING', 'FINISHED'] &&
+             data.roundNumber is int && data.roundNumber >= 0 && data.roundNumber <= 100 &&
+             data.maxPlayers is int && data.maxPlayers >= 4 && data.maxPlayers <= 16 &&
+             data.mafiaCount is int && data.mafiaCount >= 1 && data.mafiaCount <= 5 &&
+             data.hasDoctor is bool &&
+             data.hasDetective is bool &&
+             data.dayDurationSec is int && data.dayDurationSec >= 30 && data.dayDurationSec <= 300 &&
+             data.nightDurationSec is int && data.nightDurationSec >= 15 && data.nightDurationSec <= 120 &&
+             data.voteDurationSec is int && data.voteDurationSec >= 15 && data.voteDurationSec <= 120 &&
+             data.voiceMode in ['OPEN_MIC', 'PUSH_TO_TALK', 'TEXT_ONLY'] &&
+             data.profanityMode in ['BLOCK', 'MASK', 'AUTO_MUTE'] &&
+             data.customBannedWords is list && data.customBannedWords.size() <= 50 &&
+             (data.customBannedWords.size() == 0 || data.customBannedWords[0] is string) &&
+             data.phaseEndsAtMs is int && data.phaseEndsAtMs >= 0 &&
+             data.winnerTeam in ['', 'MAFIA', 'VILLAGERS'] &&
+             data.lastAnnouncement is string && data.lastAnnouncement.size() <= 300 &&
+             data.players is map && data.players.size() <= 16 &&
+             data.nightActions is map && data.nightActions.size() <= 16 &&
+             data.detectiveResult is string && data.detectiveResult.size() <= 150 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isRoomModerator(roomData) {
+      return request.auth.uid == roomData.hostId || request.auth.uid in roomData.coHostIds;
+    }
+
+    function isValidMessage(data) {
+      return data.roomId is string && data.roomId.size() >= 1 && data.roomId.size() <= 128 &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 50 &&
+             data.channel in ['ALL', 'MAFIA', 'SYSTEM'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 400 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 16 &&
+             (data.memberUids[0] is string) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidVoiceFrame(data) {
+      return data.roomId is string && data.roomId.size() >= 1 && data.roomId.size() <= 128 &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 50 &&
+             data.channel in ['ALL', 'MAFIA'] &&
+             data.audioB64 is string && data.audioB64.size() >= 1 && data.audioB64.size() <= 32000 &&
+             data.sampleRate is int && (data.sampleRate == 8000 || data.sampleRate == 16000) &&
+             data.codec == 'ADPCM4' &&
+             data.seq is int && data.seq >= 0 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 16 &&
+             (data.memberUids[0] is string) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // 1. User Profiles (strictly owner-isolated, no PII leak)
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'registered', 'gamesPlayed', 'gamesWon', 'mafiaWins', 'villagerWins', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'photoUrl', 'registered', 'gamesPlayed', 'gamesWon', 'mafiaWins', 'villagerWins', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'registered', 'gamesPlayed', 'gamesWon', 'mafiaWins', 'villagerWins', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /private/{docId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(docId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'appEmail', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'appEmail', 'createdAt', 'updatedAt']) &&
+                         isValidPrivateContact(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(docId) &&
+                         isValidPrivateContact(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['appEmail', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(docId);
+      }
+    }
+
+    // 2. Room Code Lookup Index (get by code only, never list)
+    match /room_codes/{roomCode} {
+      allow get: if isSignedIn() && isValidId(roomCode);
+      allow list: if false;
+      allow create: if isSignedIn() &&
+                       isValidId(roomCode) &&
+                       incoming().keys().hasAll(['roomId', 'hostId', 'createdAt']) &&
+                       incoming().keys().hasOnly(['roomId', 'hostId', 'createdAt']) &&
+                       incoming().hostId == request.auth.uid &&
+                       incoming().roomId is string && incoming().roomId.size() >= 1 && incoming().roomId.size() <= 128 &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(roomCode) && existing().hostId == request.auth.uid;
+    }
+
+    // 3. Mafia Game Rooms
+    match /rooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId) && !(request.auth.uid in existing().bannedUids);
+      allow list: if isSignedIn() && (existing().privateRoom == false || request.auth.uid in existing().memberUids);
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       incoming().hostId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().status == 'LOBBY' &&
+                       incoming().winnerTeam == '' &&
+                       incoming().keys().hasAll([
+                         'roomCode', 'name', 'hostId', 'coHostIds', 'memberUids', 'bannedUids',
+                         'privateRoom', 'locked', 'status', 'roundNumber', 'maxPlayers', 'mafiaCount',
+                         'hasDoctor', 'hasDetective', 'dayDurationSec', 'nightDurationSec', 'voteDurationSec',
+                         'voiceMode', 'profanityMode', 'customBannedWords', 'phaseEndsAtMs', 'winnerTeam',
+                         'lastAnnouncement', 'players', 'nightActions', 'detectiveResult', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'roomCode', 'name', 'hostId', 'coHostIds', 'memberUids', 'bannedUids',
+                         'privateRoom', 'locked', 'status', 'roundNumber', 'maxPlayers', 'mafiaCount',
+                         'hasDoctor', 'hasDetective', 'dayDurationSec', 'nightDurationSec', 'voteDurationSec',
+                         'voiceMode', 'profanityMode', 'customBannedWords', 'phaseEndsAtMs', 'winnerTeam',
+                         'lastAnnouncement', 'players', 'nightActions', 'detectiveResult', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidRoom(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       isValidRoom(incoming()) &&
+                       incoming().roomCode == existing().roomCode &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Host or Co-Host manages room settings, moderation, or advances game phases
+                         (
+                           isRoomModerator(existing()) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'name', 'privateRoom', 'locked', 'status', 'roundNumber', 'maxPlayers',
+                             'mafiaCount', 'hasDoctor', 'hasDetective', 'dayDurationSec', 'nightDurationSec',
+                             'voteDurationSec', 'voiceMode', 'profanityMode', 'customBannedWords',
+                             'phaseEndsAtMs', 'winnerTeam', 'lastAnnouncement', 'players', 'nightActions',
+                             'detectiveResult', 'memberUids', 'bannedUids', 'coHostIds', 'hostId', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 2: New player joins unlocked LOBBY room if not banned and capacity allows
+                         (
+                           !(request.auth.uid in existing().bannedUids) &&
+                           !(request.auth.uid in existing().memberUids) &&
+                           existing().locked == false &&
+                           existing().status == 'LOBBY' &&
+                           existing().memberUids.size() < existing().maxPlayers &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'players', 'updatedAt'])
+                         ) ||
+                         // Action 3: Current member leaves room (and transfers host if host leaves)
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           !(request.auth.uid in incoming().memberUids) &&
+                           (existing().hostId != request.auth.uid || incoming().hostId != request.auth.uid || incoming().memberUids.size() == 0) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'players', 'hostId', 'coHostIds', 'updatedAt'])
+                         ) ||
+                         // Action 4: Current member submits in-game vote, night action, ready toggle, speaking status, or strike
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['players', 'nightActions', 'detectiveResult', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(roomId) && existing().hostId == request.auth.uid;
+
+      // 4. Real-time Chat Messages Subcollection (denormalized memberUids for zero-get list security)
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(messageId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(messageId) &&
+                         incoming().roomId == roomId &&
+                         incoming().senderId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll(['roomId', 'senderId', 'senderName', 'channel', 'text', 'memberUids', 'createdAt']) &&
+                         incoming().keys().hasOnly(['roomId', 'senderId', 'senderName', 'channel', 'text', 'memberUids', 'createdAt']) &&
+                         isValidMessage(incoming()) &&
+                         exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids;
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(roomId) && isValidId(messageId) &&
+                         (existing().senderId == request.auth.uid ||
+                          get(/databases/$(database)/documents/rooms/$(roomId)).data.hostId == request.auth.uid);
+      }
+
+      // 5. Real-time Low-Latency Voice Frames Subcollection
+      match /voice_frames/{frameId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(frameId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(frameId) &&
+                         incoming().roomId == roomId &&
+                         incoming().senderId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll(['roomId', 'senderId', 'senderName', 'channel', 'audioB64', 'sampleRate', 'codec', 'seq', 'memberUids', 'createdAt']) &&
+                         incoming().keys().hasOnly(['roomId', 'senderId', 'senderName', 'channel', 'audioB64', 'sampleRate', 'codec', 'seq', 'memberUids', 'createdAt']) &&
+                         isValidVoiceFrame(incoming()) &&
+                         exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids;
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(roomId) && isValidId(frameId) && request.auth.uid in existing().memberUids;
+      }
+    }
+  }
+}

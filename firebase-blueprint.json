@@ -1,0 +1,155 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player statistics and public display profile",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "In-app player display name" },
+        "photoUrl": { "type": "string", "description": "Optional profile avatar URL" },
+        "registered": { "type": "boolean", "description": "Whether internal app registration is completed" },
+        "gamesPlayed": { "type": "integer", "description": "Total games played" },
+        "gamesWon": { "type": "integer", "description": "Total games won" },
+        "mafiaWins": { "type": "integer", "description": "Wins as Mafia" },
+        "villagerWins": { "type": "integer", "description": "Wins as Villagers/Town" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "registered", "gamesPlayed", "gamesWon", "mafiaWins", "villagerWins", "createdAt", "updatedAt"]
+    },
+    "UserPrivateContact": {
+      "title": "UserPrivateContact",
+      "description": "Strictly owner-isolated private contact info (in-app email)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "appEmail": { "type": "string", "description": "In-app registration email address" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "appEmail", "createdAt", "updatedAt"]
+    },
+    "RoomCodeLookup": {
+      "title": "RoomCodeLookup",
+      "description": "Direct lookup index mapping 6-char room code to room document ID",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "description": "Target room document ID" },
+        "hostId": { "type": "string", "description": "Host UID" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["roomId", "hostId", "createdAt"]
+    },
+    "GameRoom": {
+      "title": "GameRoom",
+      "description": "Multiplayer Mafia game room with configuration, roster, and phase state",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "description": "Short invite code" },
+        "name": { "type": "string", "description": "Room title" },
+        "hostId": { "type": "string", "description": "Host UID" },
+        "coHostIds": { "type": "array", "description": "Co-host UIDs (max 5)" },
+        "memberUids": { "type": "array", "description": "Current human member UIDs (max 16)" },
+        "bannedUids": { "type": "array", "description": "Banned player UIDs (max 50)" },
+        "privateRoom": { "type": "boolean", "description": "Whether room is hidden from public lobby" },
+        "locked": { "type": "boolean", "description": "Whether new joins are blocked" },
+        "status": {
+          "type": "string",
+          "enum": ["LOBBY", "ROLE_REVEAL", "NIGHT", "DAY_DISCUSSION", "DAY_VOTING", "FINISHED"]
+        },
+        "roundNumber": { "type": "integer", "description": "Current game round" },
+        "maxPlayers": { "type": "integer", "description": "Maximum players allowed (4-16)" },
+        "mafiaCount": { "type": "integer", "description": "Number of Mafia roles (1-5)" },
+        "hasDoctor": { "type": "boolean", "description": "Include Doctor role" },
+        "hasDetective": { "type": "boolean", "description": "Include Detective role" },
+        "dayDurationSec": { "type": "integer", "description": "Day discussion timer seconds" },
+        "nightDurationSec": { "type": "integer", "description": "Night action timer seconds" },
+        "voteDurationSec": { "type": "integer", "description": "Day voting timer seconds" },
+        "voiceMode": {
+          "type": "string",
+          "enum": ["OPEN_MIC", "PUSH_TO_TALK", "TEXT_ONLY"]
+        },
+        "profanityMode": {
+          "type": "string",
+          "enum": ["BLOCK", "MASK", "AUTO_MUTE"]
+        },
+        "customBannedWords": { "type": "array", "description": "Host-defined custom blocked words" },
+        "phaseEndsAtMs": { "type": "integer", "description": "Epoch millis deadline for current phase" },
+        "winnerTeam": { "type": "string", "enum": ["", "MAFIA", "VILLAGERS"] },
+        "lastAnnouncement": { "type": "string", "description": "Latest game event announcement" },
+        "players": { "type": "object", "description": "Map of playerId to player state map" },
+        "nightActions": { "type": "object", "description": "Map of night action keys to target playerId" },
+        "detectiveResult": { "type": "string", "description": "Latest private detective result" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": [
+        "roomCode", "name", "hostId", "coHostIds", "memberUids", "bannedUids",
+        "privateRoom", "locked", "status", "roundNumber", "maxPlayers", "mafiaCount",
+        "hasDoctor", "hasDetective", "dayDurationSec", "nightDurationSec", "voteDurationSec",
+        "voiceMode", "profanityMode", "customBannedWords", "phaseEndsAtMs", "winnerTeam",
+        "lastAnnouncement", "players", "nightActions", "detectiveResult", "createdAt", "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time text chat message scoped to room members",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "channel": { "type": "string", "enum": ["ALL", "MAFIA", "SYSTEM"] },
+        "text": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "senderId", "senderName", "channel", "text", "memberUids", "createdAt"]
+    },
+    "VoiceFrame": {
+      "title": "VoiceFrame",
+      "description": "Compressed low-latency audio burst frame for real-time voice chat",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "channel": { "type": "string", "enum": ["ALL", "MAFIA"] },
+        "audioB64": { "type": "string" },
+        "sampleRate": { "type": "integer" },
+        "codec": { "type": "string" },
+        "seq": { "type": "integer" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "senderId", "senderName", "channel", "audioB64", "sampleRate", "codec", "seq", "memberUids", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Player profile, in-app nickname, and lifetime win/loss statistics"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateContact" },
+      "description": "Owner-only isolated in-app email registration record"
+    },
+    "/room_codes/{roomCode}": {
+      "schema": { "$ref": "#/entities/RoomCodeLookup" },
+      "description": "Lookup index from 6-character invite code to roomId"
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/GameRoom" },
+      "description": "Active Mafia game rooms with settings, roster, and live phase state"
+    },
+    "/rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Real-time text chat messages inside a room"
+    },
+    "/rooms/{roomId}/voice_frames/{frameId}": {
+      "schema": { "$ref": "#/entities/VoiceFrame" },
+      "description": "Low-latency voice audio packets inside a room"
+    }
+  }
+}

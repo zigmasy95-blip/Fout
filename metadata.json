@@ -1,0 +1,6 @@
+{
+  "name": "مافيا لايف",
+  "description": "لعبة مافيا أونلاين جماعية مع دردشة صوتية ونصية فورية وإدارة متقدمة للغرف وحظر الكلمات المسيئة",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
